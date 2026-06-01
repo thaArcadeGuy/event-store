@@ -39,3 +39,15 @@ export async function getEvent(req, res) {
     })
   }
 }
+
+export async function getStatsHandler(req, res) {
+  try {
+    const stats = getStats()
+    return res.status(200).json(stats)
+  } catch (error) {
+    console.error("geStats error:", error)
+    return res.status(500).json({
+      message: "Failed to get stats"
+    })
+  }
+}
