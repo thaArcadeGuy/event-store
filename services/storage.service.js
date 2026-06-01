@@ -1,4 +1,6 @@
 import {open, stat} from "node:fs/promises"
+import { createReadStream } from "node:fs"
+import { createInterface } from "node:readline"
 import { v4 as uuidv4 } from "uuid"
 
 const LOG_FILE = "events.log"
@@ -8,6 +10,46 @@ const index = new Map()
 let fileHandle = null
 
 let currentOffset = 0
+
+export async function rebuildIndex() {
+  let fileStat
+  try {
+    fileStat = await stat(LOG_FILE)
+  } catch {
+    console.log("No events.log found. Starting fresh.")
+    return 0
+  }
+
+  return new Promise((resolve, reject) => {
+    let offset = 0
+    let count = 0
+
+    const stream = createReadStream(LOG_FILE, { encoding: "utf8" })
+    const rl = createInterface({ input: stream, crlfDelay: Infinity  })
+
+    rl.on("line", (line) => {
+      if (!line.trim()) return
+
+      try {
+        const event = JSON.parse(line)
+
+        const byteLength = Buffer.byteLength(line, "utf8") + 1
+
+        index.set(event.id, { offset, length: byteLength })
+
+        offset += byteLength
+        count++
+      } catch (error) {
+        console.warn(`Skipping corrupted line at offset ${offset}:`, error.message)
+        offset += Buffer.byteLength(line, "utf8") + 1
+      }
+    })
+    rl.on("close", () => {
+      currentOffset = offset
+      resolve(count)
+    })
+  })
+}
 
 export async function appendEvent(data) {
   const id = uuidv4()
