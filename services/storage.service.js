@@ -27,10 +27,10 @@ export async function rebuildIndex() {
     rl.on("line", (line) => {
       if (!line.trim()) return
 
-      const byteLength = Buffer.byteLength(line, "utf8")
-
       try {
         const event = JSON.parse(line)
+
+        const byteLength = Buffer.byteLength(line, "utf8") + 1
 
         index.set(event.id, { offset, length: byteLength })
 
@@ -38,16 +38,13 @@ export async function rebuildIndex() {
         count++
       } catch (error) {
         console.warn(`Skipping corrupted line at offset ${offset}:`, error.message)
-        offset += byteLength
+        offset += Buffer.byteLength(line, "utf8") + 1
       }
     })
-
     rl.on("close", () => {
       currentOffset = offset
       resolve(count)
     })
-
-    rl.on("error", reject)
   })
 }
 
@@ -68,7 +65,6 @@ export async function appendEvent(data) {
   const event = { ...data, id, createdAt }
   const line = JSON.stringify(event) + "\n"
   const byteLength = Buffer.byteLength(line, "utf8")
-
   const offset = currentOffset
 
   await fileHandle.write(line, null,  "utf8")
@@ -92,7 +88,7 @@ export async function readEvent(id) {
     const buffer = Buffer.alloc(entry.length)
 
     await readHandle.read(buffer, 0, entry.length, entry.offset)
-    const line = buffer.toString("utf8")
+    const line = buffer.toString("utf8").trim()
     return JSON.parse(line)
   } finally {
     await readHandle.close()
