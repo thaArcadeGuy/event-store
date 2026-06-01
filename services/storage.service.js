@@ -83,3 +83,23 @@ export async function appendEvent(data) {
 
   return event
 }
+
+export async function readEvent(id) {
+  const entry = index.get(id)
+
+  if (!entry) {
+    return null
+  }
+
+  const readHandle = await open(LOG_FILE, "r")
+
+  try {
+    const buffer = Buffer.alloc(length)
+
+    await readHandle.read(buffer, 0, length, offset)
+    const line = buffer.toString("utf8").trim()
+    return JSON.parse(line)
+  } finally {
+    await readHandle.close()
+  }
+}
