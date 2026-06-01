@@ -41,10 +41,14 @@ export async function rebuildIndex() {
         offset += Buffer.byteLength(line, "utf8") + 1
       }
     })
+
     rl.on("close", () => {
       currentOffset = offset
       resolve(count)
     })
+
+    rl.on("error", reject)
+    stream.on("error", reject)
   })
 }
 
@@ -56,7 +60,7 @@ export async function openLogFile() {
     console.warn(`Offset mismatch after rebuild: tracked=${currentOffset}, actual=${fileStat.size}. Correcting.`)
     currentOffset = fileStat.size
   }
-  console.log(`Log file open. Current size: ${currentOffset} bytes.`)
+  console.log(`Log file opened successfully. Current size: ${currentOffset} bytes.`)
 }
 
 export async function appendEvent(data) {
@@ -67,7 +71,11 @@ export async function appendEvent(data) {
   const byteLength = Buffer.byteLength(line, "utf8")
   const offset = currentOffset
 
-  await fileHandle.write(line, null,  "utf8")
+  if (!fileHandle) {
+    throw new Error("File handle not initialized. Did openLogFile run?")
+  }
+
+  await fileHandle.write(Buffer.from(line, "utf8"))
 
   currentOffset += byteLength
 
