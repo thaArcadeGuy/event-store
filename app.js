@@ -13,4 +13,17 @@ app.get("/health", (req, res) => {
   })
 })
 
+app.use((req, res) => { 
+  res.status(404).json({ 
+    message: `Route ${req.method} ${req.path} not found` 
+  }) 
+}) 
+
+app.use((error, req, res, next) => { 
+  console.error("Unhandled error:", error) 
+  res.status(500).json({ 
+    message: "Internal server error" 
+  }) 
+})
+
 export default app
