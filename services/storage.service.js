@@ -51,6 +51,17 @@ export async function rebuildIndex() {
   })
 }
 
+export async function openLogFile() {
+  fileHandle = await open(LOG_FILE, "a")
+
+  const fileStat = await fileHandle.stat()
+  if (fileStat.size !== currentOffset) {
+    console.warn(`Offset mismatch after rebuild: tracked=${currentOffset}, actual=${fileStat.size}. Correcting.`)
+    currentOffset = fileStat.size
+  }
+  console.log(`Log file open. Current size: ${currentOffset} bytes.`)
+}
+
 export async function appendEvent(data) {
   const id = uuidv4()
   const createdAt = new Date().toISOString()
