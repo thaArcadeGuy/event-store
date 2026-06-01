@@ -4,11 +4,8 @@ import { createInterface } from "node:readline"
 import { v4 as uuidv4 } from "uuid"
 
 const LOG_FILE = "events.log"
-
 const index = new Map()
-
 let fileHandle = null
-
 let currentOffset = 0
 
 export async function rebuildIndex() {
@@ -30,10 +27,10 @@ export async function rebuildIndex() {
     rl.on("line", (line) => {
       if (!line.trim()) return
 
+      const byteLength = Buffer.byteLength(line, "utf8")
+
       try {
         const event = JSON.parse(line)
-
-        const byteLength = Buffer.byteLength(line, "utf8") + 1
 
         index.set(event.id, { offset, length: byteLength })
 
@@ -41,13 +38,16 @@ export async function rebuildIndex() {
         count++
       } catch (error) {
         console.warn(`Skipping corrupted line at offset ${offset}:`, error.message)
-        offset += Buffer.byteLength(line, "utf8") + 1
+        offset += byteLength
       }
     })
+
     rl.on("close", () => {
       currentOffset = offset
       resolve(count)
     })
+
+    rl.on("error", reject)
   })
 }
 
@@ -65,13 +65,9 @@ export async function openLogFile() {
 export async function appendEvent(data) {
   const id = uuidv4()
   const createdAt = new Date().toISOString()
-
   const event = { ...data, id, createdAt }
-
   const line = JSON.stringify(event) + "\n"
-
   const byteLength = Buffer.byteLength(line, "utf8")
-
 
   const offset = currentOffset
 
@@ -86,7 +82,6 @@ export async function appendEvent(data) {
 
 export async function readEvent(id) {
   const entry = index.get(id)
-
   if (!entry) {
     return null
   }
@@ -94,12 +89,27 @@ export async function readEvent(id) {
   const readHandle = await open(LOG_FILE, "r")
 
   try {
-    const buffer = Buffer.alloc(length)
+    const buffer = Buffer.alloc(entry.length)
 
-    await readHandle.read(buffer, 0, length, offset)
-    const line = buffer.toString("utf8").trim()
+    await readHandle.read(buffer, 0, entry.length, entry.offset)
+    const line = buffer.toString("utf8")
     return JSON.parse(line)
   } finally {
     await readHandle.close()
+  }
+}
+
+export function getStats() {
+  return {
+    total: index.size,
+    bytes: currentOffset,
+  }
+}
+
+export async function closeLogFile() {
+  if (fileHandle) {
+    await fileHandle.close()
+    fileHandle = null
+    console.log("Log file closed.")
   }
 }
